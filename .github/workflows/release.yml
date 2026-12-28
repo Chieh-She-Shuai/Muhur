@@ -14,8 +14,8 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, target: x86_64-pc-windows-msvc, name: windows-x64 }
-          - { os: macos-latest, target: aarch64-apple-darwin, name: macos-apple-silicon }
-          - { os: macos-latest, target: x86_64-apple-darwin, name: macos-intel }
+          # One package for Apple silicon and Intel.
+          - { os: macos-latest, target: aarch64-apple-darwin x86_64-apple-darwin, name: macos }
           # Not the newest image, so the result also runs on older systems.
           - { os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, name: linux-x64 }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, name: linux-arm64 }
@@ -24,7 +24,7 @@ jobs:
       run:
         shell: bash
     env:
-      TARGET: ${{ matrix.target }}
+      TARGETS: ${{ matrix.target }}
       MACOSX_DEPLOYMENT_TARGET: "11.0"
       # No separate C++ runtime to install on Windows.
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
@@ -39,8 +39,12 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"
             exit 1
           fi
-      - run: rustup update stable && rustup default stable && rustup target add "$TARGET"
-      - run: cargo build --locked --release --target "$TARGET" -p muhur-cli -p muhur-gui
+      - run: rustup update stable && rustup default stable && rustup target add $TARGETS
+      - name: Build
+        run: |
+          for target in $TARGETS; do
+            cargo build --locked --release --target "$target" -p muhur-cli -p muhur-gui
+          done
       - run: cargo install --locked cargo-about --features cli
       - name: Collect
         run: |
@@ -48,10 +52,15 @@ jobs:
           cp README.md LICENSE "$NAME"
           cargo about generate --locked about.hbs -o "$NAME/THIRD-PARTY-LICENSES.html"
           cp crates/gui/assets/FiraSans-OFL.txt "$NAME"
-          cd "target/$TARGET/release"
-          case "$TARGET" in
-            *windows*) cp muhur.exe muhur-gui.exe "$OLDPWD/$NAME" ;;
-            *) cp muhur muhur-gui "$OLDPWD/$NAME" ;;
+          case "$RUNNER_OS" in
+            Windows) cp target/$TARGETS/release/{muhur,muhur-gui}.exe "$NAME" ;;
+            Linux) cp target/$TARGETS/release/{muhur,muhur-gui} "$NAME" ;;
+            macOS)
+              for program in muhur muhur-gui; do
+                lipo -create target/{aarch64,x86_64}-apple-darwin/release/$program -output "$NAME/$program"
+              done
+              codesign --force --sign - "$NAME/muhur"
+              ;;
           esac
       - name: Make the macOS app
         if: runner.os == 'macOS'
@@ -73,7 +82,6 @@ jobs:
             Linux) tar czf "$NAME.tar.gz" "$NAME" ;;
           esac
       - name: Try the packed program
-        if: matrix.name != 'macos-intel' # the build machine is not an Intel Mac
         run: |
           mkdir try && cd try
           case "$RUNNER_OS" in
