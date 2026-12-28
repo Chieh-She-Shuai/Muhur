@@ -72,6 +72,19 @@ jobs:
             macOS) ditto -c -k --keepParent "$NAME" "$NAME.zip" ;;
             Linux) tar czf "$NAME.tar.gz" "$NAME" ;;
           esac
+      - name: Try the packed program
+        if: matrix.name != 'macos-intel' # the build machine is not an Intel Mac
+        run: |
+          mkdir try && cd try
+          case "$RUNNER_OS" in
+            Linux) tar xzf ../"$NAME.tar.gz" ;;
+            *) 7z x ../"$NAME.zip" > /dev/null || unzip -q ../"$NAME.zip" ;;
+          esac
+          find "$NAME" -type f
+          mkdir klasör && echo merhaba > klasör/ığüşöç.txt && echo parola > pass
+          "$NAME/muhur" encrypt klasör --passphrase-file pass
+          "$NAME/muhur" decrypt klasör.tar.age --passphrase-file pass -o geri
+          diff -r klasör geri
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.name }}
