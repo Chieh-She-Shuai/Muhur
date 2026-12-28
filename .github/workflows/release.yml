@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, name: windows-x64 }
+          - { os: macos-latest, target: aarch64-apple-darwin, name: macos-apple-silicon }
+          - { os: macos-latest, target: x86_64-apple-darwin, name: macos-intel }
+          # Not the newest image, so the result also runs on older systems.
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, name: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, name: linux-arm64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+      NAME: muhur-${{ github.ref_name }}-${{ matrix.name }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      # No separate C++ runtime to install on Windows.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check that the tag matches the version
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: rustup update stable && rustup default stable && rustup target add "$TARGET"
+      - run: cargo build --locked --release --target "$TARGET" -p muhur-cli -p muhur-gui
+      - run: cargo install --locked cargo-about --features cli
+      - name: Collect
+        run: |
+          mkdir "$NAME"
+          cp README.md LICENSE "$NAME"
+          cargo about generate --locked about.hbs -o "$NAME/THIRD-PARTY-LICENSES.html"
+          cp crates/gui/assets/FiraSans-OFL.txt "$NAME"
+          cd "target/$TARGET/release"
+          case "$TARGET" in
+            *windows*) cp muhur.exe muhur-gui.exe "$OLDPWD/$NAME" ;;
+            *) cp muhur muhur-gui "$OLDPWD/$NAME" ;;
+          esac
+      - name: Make the macOS app
+        if: runner.os == 'macOS'
+        run: |
+          app="$NAME/Muhur.app/Contents"
+          mkdir -p "$app/MacOS" "$app/Resources"
+          mv "$NAME/muhur-gui" "$app/MacOS/"
+          sed "s/VERSION/${GITHUB_REF_NAME#v}/" packaging/macos/Info.plist > "$app/Info.plist"
+          cp crates/gui/assets/icon.icns "$app/Resources/"
+          codesign --force --deep --sign - "$NAME/Muhur.app"
+      - name: Add Linux desktop files
+        if: runner.os == 'Linux'
+        run: cp packaging/linux/* "$NAME"
+      - name: Pack
+        run: |
+          case "$RUNNER_OS" in
+            Windows) 7z a "$NAME.zip" "$NAME" ;;
+            macOS) ditto -c -k --keepParent "$NAME" "$NAME.zip" ;;
+            Linux) tar czf "$NAME.tar.gz" "$NAME" ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            muhur-*.zip
+            muhur-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+      - run: sha256sum muhur-* | tee SHA256SUMS
+      # A draft: a person looks at it before anyone else does.
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --generate-notes muhur-* SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}

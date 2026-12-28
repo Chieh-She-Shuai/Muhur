@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Mühür
+Comment=Encrypt files, folders and messages
+Comment[tr]=Dosya, klasör ve mesaj şifreleme
+Exec=muhur-gui %F
+Icon=muhur
+Terminal=false
+Categories=Utility;Security;
+StartupWMClass=muhur
