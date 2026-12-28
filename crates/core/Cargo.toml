@@ -1,0 +1,25 @@
+[package]
+name = "muhur-core"
+description = "Encryption engine behind Muhur: files, folders, text and keys in the age format"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+age = { version = "0.13.0", features = ["armor"] }
+dirs = "7.0.0"
+rand = "0.10.5"
+tar = { version = "0.4.47", default-features = false }
+tempfile = "3.27.0"
+thiserror = "2.0.27"
+unicode-normalization = "0.1.26"
+walkdir = "3.1.1"
+zeroize = "1.9.2"
+zxcvbn = "3.1.2"
+
+[lints]
+workspace = true

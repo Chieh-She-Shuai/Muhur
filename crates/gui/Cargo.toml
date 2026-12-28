@@ -1,0 +1,28 @@
+[package]
+name = "muhur-gui"
+description = "Desktop interface for Muhur"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[[bin]]
+name = "muhur-gui"
+path = "src/main.rs"
+
+[dependencies]
+muhur-core.workspace = true
+eframe = "0.38.1"
+rfd = "0.18.0"
+sys-locale = "0.3.2"
+open = "5.4.5"
+zeroize = "1.9.2"
+
+[lints]
+workspace = true
+
+[build-dependencies]
+winresource = "0.1.34"
