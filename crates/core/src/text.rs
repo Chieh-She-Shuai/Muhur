@@ -15,7 +15,9 @@ pub fn encrypt_text(message: &str, lock: &Lock) -> Result<String> {
     let mut writer = seal(&mut out, lock, true)?;
     writer.write_all(message.as_bytes())?;
     writer.finish()?;
-    Ok(String::from_utf8(out).expect("armor is ASCII"))
+    // The library ends lines the way the system does. A message should be the
+    // same text everywhere, and both forms are valid.
+    Ok(String::from_utf8(out).expect("armor is ASCII").replace("\r\n", "\n"))
 }
 
 pub fn decrypt_text(armored: &str, unlock: &Unlock) -> Result<SecretString> {

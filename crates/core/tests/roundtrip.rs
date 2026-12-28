@@ -288,6 +288,7 @@ fn text() {
     let message = "Merhaba dünya, ığüşöç İ 🙂\nikinci satır";
     let sealed = encrypt_text(message, &b.lock()).unwrap();
     assert!(sealed.starts_with("-----BEGIN AGE ENCRYPTED FILE-----"));
+    assert!(!sealed.contains('\r'));
     assert!(inspect_text(&sealed).unwrap().armored);
     // Mail programs add blank lines and Windows line endings.
     let mangled = format!("\n\n  {}\r\n\r\n", sealed.trim().replace('\n', "\r\n"));
